@@ -18,16 +18,40 @@ class Route:
     
     @classmethod
     def generate_routes(cls, roundabouts, n):
-        if n < 0 or n > len(roundabouts) * (len(roundabouts) - 1) // 2:
-            raise ValueError("Invalid number of routes.")
+        max_routes = len(roundabouts) * (len(roundabouts) - 1) // 2
 
-        pairs = [(i, j) for i in range(len(roundabouts)) for j in range(i + 1, len(roundabouts))]
-        selected = random.sample(pairs, n)
+        if n < len(roundabouts) - 1 or n > max_routes:
+            raise ValueError(
+                f"Number of routes must be between "
+                f"{len(roundabouts) - 1} and {max_routes} "
+                f"to guarantee connectivity."
+            )
 
         routes = []
-        for i, j in selected:
+        selected_pairs = set()
+
+        for i in range(1, len(roundabouts)):
+            j = random.randrange(i)
+
             a, b = roundabouts[i], roundabouts[j]
             distance = ((a.x - b.x)**2 + (a.y - b.y)**2)**0.5
+
+            routes.append(cls(a, b, round(distance, 2)))
+            selected_pairs.add((min(i, j), max(i, j)))
+
+        all_pairs = [
+            (i, j)
+            for i in range(len(roundabouts))
+            for j in range(i + 1, len(roundabouts))
+            if (i, j) not in selected_pairs
+        ]
+
+        extra_pairs = random.sample(all_pairs, n - len(routes))
+
+        for i, j in extra_pairs:
+            a, b = roundabouts[i], roundabouts[j]
+            distance = ((a.x - b.x)**2 + (a.y - b.y)**2)**0.5
+
             routes.append(cls(a, b, round(distance, 2)))
 
         return routes

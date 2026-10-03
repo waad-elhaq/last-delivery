@@ -1,0 +1,10 @@
+Find the shortest path between two roundabouts.
+
+Args:
+    graph: Graph object.
+    start_id: ID of the starting roundabout.
+    end_id: ID of the destination roundabout.
+
+Returns:
+    distance: Shortest distance.
+    path: List of roundabout IDs representing the shortest path.

@@ -1,0 +1,19 @@
+"""
+    Greedy nearest-destination routing algorithm.
+
+    At each step:
+        1. Calculate the shortest road distance from the
+           current roundabout to every unvisited destination.
+        2. Choose the nearest destination.
+        3. Deliver all commands at that destination.
+        4. Repeat until all commands are delivered.
+
+    Args:
+        graph: Graph object.
+        commandes: List of Commande objects.
+        start: Starting Roundabout (depot).
+
+    Returns:
+        route: Complete route as roundabout IDs.
+        total_distance: Total travelled distance.
+    """
