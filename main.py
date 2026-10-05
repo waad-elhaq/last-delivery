@@ -10,7 +10,8 @@ from algorithms.greedy.greedy import greedy_route
 from algorithms.sliding_window.sliding_window import select_commandes
 
 # ============================================================
-# DATA GENERATION
+# DATA GENERATIONpy --version
+
 # ============================================================
 
 vehicules = Vehicule.generate_vehicules(5)
@@ -19,7 +20,6 @@ routes = Route.generate_routes(roundabouts, 15)
 commands = Commande.generate_commandes(20, roundabouts)
 
 city = Graph(routes)
-
 
 # ============================================================
 # VEHICLES
