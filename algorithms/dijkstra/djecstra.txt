@@ -8,3 +8,14 @@ Args:
 Returns:
     distance: Shortest distance.
     path: List of roundabout IDs representing the shortest path.
+
+COMPLEXITY :
+Block	                    Time            	Space
+Check start_id / end_id	    O(1)            	O(1)
+Initialize distances	    O(V)            	O(V)
+Initialize previous     	O(V)            	O(V)
+MinHeap.push() initial	    O(log V)        	O(1) 
+Main Dijkstra loop	        O((V + E) log V)	O(V)
+Explore all routes	        O(E) + heap ops 	O(1) per iteration
+Path reconstruction	        O(V)            	O(V)
+Total	                    O((V + E) log V)	O(V + E)

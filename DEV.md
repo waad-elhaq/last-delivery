@@ -46,7 +46,9 @@ project/
 │   │
 │   └── ...
 │
-└── README.md
+│── README.md
+│
+└── main.py
 
 Main Principle
 

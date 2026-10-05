@@ -1,0 +1,31 @@
+Complexity : 
+Let n be the number of elements in the heap.
+
+Function: __init__()
+Time:  O(1)
+Space: O(1)
+
+Function: is_empty()
+Time:  O(1)
+Space: O(1)
+
+Function: push()
+Time:  O(log n)
+Space: O(1) auxiliary
+
+Function: pop()
+Time:  O(log n)
+Space: O(1) auxiliary
+
+Function: _heapify_up()
+Time:  O(log n)
+Space: O(1)
+
+Function: _heapify_down()
+Time:  O(log n)
+Space: O(1)
+
+
+The heap itself requires:
+
+Space: O(n)

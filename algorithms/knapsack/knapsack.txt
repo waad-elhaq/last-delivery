@@ -8,3 +8,4 @@ Returns:
     selected: List of selected Commande objects.
     total_volume: Total volume of selected commands.
     total_priority: Total priority of selected commands.
+

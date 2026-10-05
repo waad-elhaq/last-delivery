@@ -1,0 +1,349 @@
+# Sliding Window Command Selection
+
+## 1. Objective
+
+The purpose of this algorithm is to select a group of delivery commands that can be transported by a vehicle without exceeding its maximum capacity.
+
+Each command has:
+
+* a volume;
+* a priority;
+* a destination;
+* a unique identifier.
+
+The algorithm searches for a valid group of commands with the highest total priority.
+
+If two groups have the same total priority, the group with the larger total volume is preferred because it uses more of the available vehicle capacity.
+
+---
+
+## 2. Input
+
+The algorithm receives:
+
+### `commandes`
+
+A list of `Commande` objects.
+
+Each object contains:
+
+```text
+id
+volume
+priority
+destination
+```
+
+### `max_capacity`
+
+The maximum volume that the vehicle can carry.
+
+Example:
+
+```python
+select_commandes(commandes, 50)
+```
+
+means that the total volume of selected commands cannot exceed `50`.
+
+---
+
+## 3. Output
+
+The algorithm returns three values:
+
+```python
+selected_commandes
+total_priority
+total_volume
+```
+
+Where:
+
+* `selected_commandes` = selected commands;
+* `total_priority` = sum of priorities of the selected commands;
+* `total_volume` = sum of volumes of the selected commands.
+
+---
+
+## 4. Algorithm
+
+### Step 1: Sort the commands
+
+The commands are sorted according to their volume using Quick Sort.
+
+Example:
+
+```text
+Before:
+
+C1: volume 20
+C2: volume 5
+C3: volume 15
+C4: volume 8
+
+After:
+
+C2: volume 5
+C4: volume 8
+C3: volume 15
+C1: volume 20
+```
+
+Sorting makes it possible to process commands using a sliding window.
+
+---
+
+### Step 2: Create the sliding window
+
+Two indexes are maintained:
+
+```text
+left
+right
+```
+
+The current window is:
+
+```text
+[left ... right]
+```
+
+Two values are also maintained:
+
+```text
+current_volume
+current_priority
+```
+
+They represent the total volume and priority of the commands currently inside the window.
+
+---
+
+### Step 3: Expand the window
+
+The `right` pointer moves through the sorted commands.
+
+When a command enters the window:
+
+```text
+current_volume += command.volume
+current_priority += command.priority
+```
+
+---
+
+### Step 4: Check capacity
+
+If:
+
+```text
+current_volume > max_capacity
+```
+
+the current window is invalid.
+
+Commands are removed from the left side until the window becomes valid again.
+
+```text
+current_volume -= commands[left].volume
+current_priority -= commands[left].priority
+
+left += 1
+```
+
+---
+
+### Step 5: Evaluate the solution
+
+Whenever the current window satisfies:
+
+```text
+current_volume <= max_capacity
+```
+
+its priority is compared with the best solution found so far.
+
+A solution is better when:
+
+```text
+current_priority > best_priority
+```
+
+If priorities are equal, the solution with the greater volume is selected.
+
+---
+
+## 5. Example
+
+Vehicle capacity:
+
+```text
+20
+```
+
+Commands:
+
+```text
+ID    Volume    Priority
+-----------------------
+1       10          8
+2        5          3
+3       15         10
+4        8          7
+5        6          9
+```
+
+After sorting:
+
+```text
+ID    Volume    Priority
+-----------------------
+2        5          3
+5        6          9
+4        8          7
+1       10          8
+3       15         10
+```
+
+The algorithm evaluates valid windows.
+
+For example:
+
+```text
+C2 + C5 + C4
+```
+
+has:
+
+```text
+Volume:
+5 + 6 + 8 = 19
+
+Priority:
+3 + 9 + 7 = 19
+```
+
+Since:
+
+```text
+19 <= 20
+```
+
+the solution is valid.
+
+The algorithm compares this solution with all other valid windows and returns the one with the highest priority.
+
+---
+
+## 6. Quick Sort
+
+Quick Sort is implemented separately because it is a reusable data structure/algorithm component.
+
+The pivot is selected from the middle of the list.
+
+Commands are divided into:
+
+```text
+smaller
+equal
+greater
+```
+
+according to their volume.
+
+The smaller and greater lists are recursively sorted.
+
+The final result is:
+
+```text
+quick_sort(smaller) + equal + quick_sort(greater)
+```
+
+### Complexity
+
+Average:
+
+```text
+O(n log n)
+```
+
+Worst case:
+
+```text
+O(n²)
+```
+
+Space:
+
+```text
+O(n)
+```
+
+---
+
+## 7. Sliding Window Complexity
+
+Let `n` be the number of commands.
+
+The `right` pointer moves from `0` to `n-1`.
+
+The `left` pointer also only moves forward.
+
+Therefore, the sliding-window part takes:
+
+```text
+O(n)
+```
+
+The complete algorithm is dominated by Quick Sort.
+
+### Average:
+
+```text
+O(n log n)
+```
+
+### Worst case:
+
+```text
+O(n²)
+```
+
+### Space:
+
+```text
+O(n)
+```
+
+---
+
+## 8. Important Limitation
+
+This algorithm does not test every possible subset of commands.
+
+Because it uses a sliding window after sorting, it considers **contiguous groups in the volume-sorted list**.
+
+For example, after sorting:
+
+```text
+C1 C2 C3 C4 C5
+```
+
+it can consider:
+
+```text
+C2 C3 C4
+```
+
+but not an arbitrary combination such as:
+
+```text
+C1 C3 C5
+```
+
+if those commands are not contiguous.
+
+Therefore, this algorithm is appropriate when the project specifically requires a sliding-window approach.
+
+If the objective is instead to find the mathematically optimal combination of **any** commands under a capacity constraint, a **0/1 Knapsack** algorithm is more appropriate.

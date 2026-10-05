@@ -1,0 +1,53 @@
+GRAPH COMPLEXITY
+================
+
+Let:
+
+V = number of roundabouts (vertices)
+E = number of routes (edges)
+
+The graph uses an adjacency-list representation.
+
+Since the graph is undirected, every route is stored
+in both directions.
+
+
+Function: __init__(routes)
+Time:  O(E)
+Space: O(V + E)
+
+
+Function: add_ways(routes)
+
+For one route:
+Time:  O(degree(vertex))
+
+For k routes:
+Time: O(sum of degrees of affected vertices)
+
+Worst case:
+Time: O(kV), depending on the graph structure.
+
+Space:
+O(k) for newly added routes.
+
+
+Function: remove_ways(routes)
+
+For one route:
+Time: O(degree(a) + degree(b))
+
+For k routes:
+Time: O(sum of degrees of affected vertices)
+
+Worst case:
+O(kV)
+
+Space:
+O(V) in the worst case because new filtered
+adjacency lists are created.
+
+
+Overall graph storage:
+
+Space: O(V + E)

@@ -7,7 +7,7 @@ from datastructures.graph.graph import Graph
 from algorithms.knapsack.knapsack import knapsack
 from algorithms.dijkstra.dijkstra import dijkstra
 from algorithms.greedy.greedy import greedy_route
-
+from algorithms.sliding_window.sliding_window import select_commandes
 
 # ============================================================
 # DATA GENERATION
@@ -16,7 +16,7 @@ from algorithms.greedy.greedy import greedy_route
 vehicules = Vehicule.generate_vehicules(5)
 roundabouts = Roundabout.generate_roundabouts(10)
 routes = Route.generate_routes(roundabouts, 15)
-commandes = Commande.generate_commandes(20, roundabouts)
+commands = Commande.generate_commandes(20, roundabouts)
 
 city = Graph(routes)
 
@@ -53,7 +53,7 @@ print("\n" + "=" * 60)
 print("ORDERS")
 print("=" * 60)
 
-for commande in commandes:
+for commande in commands:
     print(commande)
 
 
@@ -69,7 +69,22 @@ for node_id, routes in city.adjacency_list.items():
     neighbors = [route.ra2.id for route in routes]
     print(f"Roundabout {node_id} -> {neighbors}")
 
+# --------------------------------------------------
+# Sliding window
+# --------------------------------------------------
 
+selected, total_priority, total_volume = select_commandes(commands, vehicules[0].capacity)
+print("\n" + "=" * 50)
+print("SELECTED COMMANDES WITH SLIDING WINDOW")
+print("=" * 50)
+
+for commande in selected:
+    print(commande)
+
+
+print("\nTotal volume   :", total_volume)
+print("Vehicle capacity:", vehicules[0].capacity)
+print("Total priority :", total_priority)
 # ============================================================
 # KNAPSACK
 # ============================================================
@@ -81,7 +96,7 @@ print("=" * 60)
 vehicle = vehicules[0]
 
 selected, total_volume, total_priority = knapsack(
-    commandes,
+    commands,
     vehicle.capacity
 )
 
