@@ -11,8 +11,17 @@ def visualize_routes(G, routes, road_paths, location_nodes):
 
     m = folium.Map(
         location=center,
-        zoom_start=14
+        zoom_start=14,
+        tiles=None
     )
+
+    folium.TileLayer(
+        tiles="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+        attr="Tiles © Esri",
+        name="Esri Light Gray",
+        overlay=False,
+        control=True
+    ).add_to(m)
 
     colors = [
         "red", "blue", "green",
