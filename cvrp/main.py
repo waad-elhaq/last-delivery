@@ -42,12 +42,39 @@ def main():
     )
 
     # 5. Run Clarke & Wright
+    algorithm_trace = []
+
     routes = clarke_wright(
         distances,
         demands,
         VEHICLE_CAPACITY,
-        NUM_VEHICLES
+        NUM_VEHICLES,
+        trace=algorithm_trace,
     )
+
+    print("\n========== CLARKE-WRIGHT TRACE ==========")
+    for step, event in enumerate(algorithm_trace, start=1):
+        event_name = event["event"]
+
+        if event_name == "initial_routes":
+            print(f"Step {step}: start with routes {event['routes']}")
+        elif event_name == "consider_saving":
+            print(
+                f"Step {step}: consider saving between "
+                f"C{event['from_customer']} and C{event['to_customer']} "
+                f"({event['saving']:.2f})"
+            )
+        elif event_name == "merge_routes":
+            print(
+                f"Step {step}: merge -> {event['merged_route']} "
+                f"(load {event['merged_demand']}/{VEHICLE_CAPACITY})"
+            )
+        elif event_name == "reject_saving":
+            print(f"Step {step}: reject candidate ({event['reason']})")
+        elif event_name == "stop_vehicle_limit":
+            print(f"Step {step}: stop at {event['route_count']} vehicle routes")
+        elif event_name == "complete":
+            print(f"Step {step}: final routes {event['routes']}")
 
     print("\n========== CVRP RESULTS ==========")
 

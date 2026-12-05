@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Last Delivery</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    :root {
+      --ink: #16263a;
+      --muted: #65768b;
+      --paper: #f3f6fa;
+      --panel: #ffffff;
+      --line: #dbe3ec;
+      --green: #20634d;
+      --green-soft: #e6f2ec;
+      --orange: #d95d45;
+      --dot: #c94b4b;
+      --blue: #2f70ad;
+      --shadow: 0 20px 55px rgba(39, 66, 94, .12);
+    }
+    * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: #b3c2d2 transparent; }
+    *::-webkit-scrollbar { width: 8px; height: 8px; }
+    *::-webkit-scrollbar-track { background: transparent; }
+    *::-webkit-scrollbar-thumb { background: #b3c2d2; border: 2px solid transparent; border-radius: 999px; background-clip: padding-box; }
+    *::-webkit-scrollbar-thumb:hover { background: var(--green); background-clip: padding-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: radial-gradient(circle at 8% -10%, #ffffff 0, var(--paper) 38%, #e9f0f6 100%);
+      font: 15px/1.45 Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    }
+    main { max-width: 1400px; margin: 0 auto; padding: 30px; }
+    header { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
+    h1, h2, p { margin: 0; }
+    h1 { font: 700 clamp(2rem, 4vw, 4.5rem)/.95 Georgia, serif; letter-spacing: -.06em; max-width: 700px; }
+    h2 { font-size: 1rem; text-transform: uppercase; letter-spacing: .11em; }
+    .eyebrow { color: var(--green); font-weight: 800; letter-spacing: .15em; text-transform: uppercase; font-size: .72rem; margin-bottom: 12px; }
+    .subtitle { color: var(--muted); max-width: 560px; margin-top: 15px; }
+    .layout { display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 20px; align-items: start; }
+    .panel, .map-panel { background: rgba(255, 255, 255, .94); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow);}
+    .map-panel { position: sticky; top: 18px; align-self: start; z-index: 5; }
+    .panel { padding: 20px; }
+    .panel h2 { margin-bottom: 18px; }
+    label { display: grid; gap: 6px; color: var(--muted); font-size: .8rem; font-weight: 700; margin-bottom: 14px; }
+    input, select { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fbfdff; color: var(--ink); font: inherit; }
+    input:focus, button:focus { outline: 3px solid rgba(61, 115, 168, .28); outline-offset: 2px; }
+    .order-list { display: grid; gap: 8px; margin: 12px 0 16px; max-height: 360px; overflow: auto; }
+    .order-row, .car-row { display: grid; grid-template-columns: 34px 1fr 34px; gap: 7px; align-items: center; }
+    .order-row span { font-weight: 800; color: var(--green); }
+    .order-row input, .car-row input { padding: 8px; font-size: .9rem; }
+    .remove-button { padding: 7px 0; min-width: 30px; background: #fbe9e5; color: var(--orange); }
+    .add-list-button { width: 100%; margin-top: 2px; }
+    button { border: 0; border-radius: 999px; padding: 11px 15px; cursor: pointer; font: 700 .9rem inherit; }
+    .button-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .map-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .primary { background: var(--green); color: #ffffff; box-shadow: 0 8px 22px rgba(32, 99, 77, .2); }
+    .secondary { background: var(--green-soft); color: var(--green); }
+    .map-panel { overflow: hidden; }
+    .map-content { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 0; align-items: stretch; }
+    .map-stage { min-width: 0; }
+    .map-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 20px 22px 12px; }
+    .status { color: var(--muted); font-size: .85rem; }
+    #map { display: block; width: 100%; height: min(62vh, 650px); min-height: 420px; background: #eef4f0; }
+    #leaflet-map { width: 100%; height: min(62vh, 650px); min-height: 420px; }
+    #leaflet-map[hidden] { display: none; }
+    .road { stroke: #c6d9cf; stroke-width: 2; fill: none; stroke-dasharray: 5 10; }
+    .route { fill: none; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; opacity: .82; transition: d 650ms cubic-bezier(.22, 1, .36, 1), opacity 300ms ease, stroke-width 300ms ease; }
+    .route.affected { stroke-width: 8; opacity: 1; filter: drop-shadow(0 5px 4px rgba(32, 99, 77, .28)); animation: routeBlink 700ms ease-in-out 2; }
+    .node circle { stroke: #fffdf7; stroke-width: 4; transition: r 250ms ease, fill 250ms ease; }
+    .node.active circle { r: 13; fill: var(--orange); }
+    .placement-marker { pointer-events: none; filter: drop-shadow(0 4px 4px rgba(30, 70, 45, .25)); }
+    .node text { font-weight: 800; font-size: 12px; text-anchor: middle; dominant-baseline: middle; pointer-events: none; }
+    .depot circle { fill: var(--ink); }
+    .customer circle { fill: var(--dot); }
+    .legend { display: flex; flex-wrap: wrap; gap: 13px; padding: 12px 22px 20px; color: var(--muted); font-size: .78rem; }
+    .legend i { width: 12px; height: 12px; display: inline-block; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+    .trace-dock { border-top: 1px solid var(--line); padding: 12px 20px 16px; }
+    .trace-caption { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 14px; text-align: left; border-radius: 12px; background: #eef4f8; color: var(--ink); }
+    .trace-caption-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 .8rem ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .trace-list { display: none; margin-top: 10px; max-height: 210px; overflow: auto; }
+    .trace-dock.expanded .trace-list { display: block; }
+    .trace-dock.expanded .trace-caption-text { white-space: normal; }
+    .routes-inline { padding: 20px; border-left: 1px solid var(--line); background: #f8fafc; }
+    .routes-inline #route-list { max-height: 420px; overflow: auto; }
+    .section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+    .step-count { color: var(--green); font-weight: 800; }
+    #log { display: grid; gap: 7px; max-height: 250px; overflow: auto; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .78rem; }
+    .log-item { padding: 8px 10px; border-left: 3px solid var(--line); background: #f2f6f9; animation: reveal 350ms ease both; }
+    .log-item.current { border-color: var(--orange); background: #fff0ec; }
+    #route-list { display: grid; gap: 9px; }
+    .route-card { padding: 10px 12px; background: #edf6f0; border-left: 5px solid var(--green); animation: reveal 450ms ease both; transition: background 220ms ease, transform 220ms ease, box-shadow 220ms ease; }
+    .route-card.affected { background: #dcefe4; transform: translateX(3px); box-shadow: 0 8px 18px rgba(32, 99, 77, .12); animation: cardBlink 700ms ease-in-out 2; }
+    .route-card small { color: var(--muted); display: block; margin-top: 2px; }
+    .empty { color: var(--muted); }
+    @keyframes reveal { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes routeBlink { 0%, 100% { opacity: .62; filter: drop-shadow(0 2px 2px rgba(32, 99, 77, .12)); } 50% { opacity: 1; filter: drop-shadow(0 7px 8px rgba(32, 99, 77, .42)); } }
+    @keyframes cardBlink { 0%, 100% { background: #edf6f0; box-shadow: 0 2px 5px rgba(32, 99, 77, .06); } 50% { background: #d5ecdf; box-shadow: 0 10px 22px rgba(32, 99, 77, .2); } }
+    @media (max-width: 980px) { .layout, .map-content { grid-template-columns: 1fr; } .routes-inline { border-left: 0; border-top: 1px solid var(--line); } header { display: block; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="layout" aria-label="Algorithm controls and map">
+      <aside class="panel">
+        <h2>Vehicles</h2>
+        <div id="cars" class="order-list" aria-live="polite"></div>
+        <button class="secondary add-list-button" id="add-car" type="button">+ Add car</button>
+        <hr>
+        <label>Distance model
+          <select id="distance-mode">
+            <option value="schematic">Schematic map</option>
+            <option value="road">Real Tunis road network</option>
+          </select>
+        </label>
+        <label>Depot latitude, longitude
+          <input id="depot-position" value="36.8065,10.1815">
+        </label>
+        <h2>Orders</h2>
+        <div id="orders" class="order-list" aria-live="polite"></div>
+        <div class="button-row">
+          <button class="secondary add-list-button" id="add-order" type="button">+ Add order location</button>
+        </div>
+      </aside>
+
+      <section class="map-panel">
+        <div class="map-head">
+          <div>
+            <h2>Clarke & Wright simulator</h2>
+            <div id="status" class="status" aria-live="polite">Ready — add your scenario, then run it.</div>
+          </div>
+          <div class="map-actions">
+            <button class="secondary" id="pause" type="button">Pause</button>
+            <button class="primary" id="run" type="button">Run algorithm</button>
+          </div>
+        </div>
+        <div class="map-content">
+          <div class="map-stage">
+            <svg id="map" viewBox="0 0 900 560" role="img" aria-label="Animated delivery route map"></svg>
+            <div id="leaflet-map" hidden role="img" aria-label="Real road network map"></div>
+            <div class="legend"><span><i style="background: #17211b"></i>Depot</span><span><i style="background: var(--dot)"></i>Order</span><span><i style="background: #d5783e"></i>Candidate being considered</span></div>
+          </div>
+          <section class="routes-inline" aria-label="Current routes">
+            <div class="section-head"><h2>Routes now</h2><span id="route-count" class="step-count">0 routes</span></div>
+            <div id="route-list"><div class="empty">No routes yet.</div></div>
+          </section>
+        </div>
+        <div class="trace-dock" id="trace-dock">
+          <button class="trace-caption" id="trace-caption" type="button" aria-expanded="false" aria-controls="trace-list">
+            <span class="trace-caption-text" id="trace-caption-text">Algorithm printout · ready</span>
+            <span class="step-count" id="step-count">Step 0 · click to expand</span>
+          </button>
+          <div class="trace-list" id="trace-list">
+            <div id="log" aria-live="polite"><div class="empty">The algorithm’s internal steps will appear here.</div></div>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const colors = ['#1f7a55', '#2d70b3', '#e35d3f', '#7955aa', '#d28b18', '#168f8a'];
+    const defaultOrders = [
+      { demand: 2, x: 210, y: 145, lat: 36.8110, lon: 10.1750 }, { demand: 3, x: 690, y: 150, lat: 36.8150, lon: 10.1900 },
+      { demand: 2, x: 720, y: 405, lat: 36.8000, lon: 10.1950 }, { demand: 4, x: 390, y: 410, lat: 36.8200, lon: 10.1800 },
+      { demand: 3, x: 150, y: 390, lat: 36.7950, lon: 10.1750 }, { demand: 1, x: 500, y: 230, lat: 36.8080, lon: 10.2000 }
+    ];
+    let depot = { x: 450, y: 285 };
+    let orders = structuredClone(defaultOrders);
+    let cars = [{ capacity: 8 }, { capacity: 8 }, { capacity: 8 }];
+    let events = [], timer = null, eventIndex = 0, paused = false, activeMode = 'schematic';
+    let leafletMap = null, leafletLayers = [];
+    let pendingOrder = null, placementMarker = null;
+    const STORAGE_KEY = 'last-delivery-scenario-v1';
+
+    const $ = id => document.getElementById(id);
+    function saveScenario() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          orders, cars, mode: $('distance-mode').value, depot: $('depot-position').value
+        }));
+      } catch (error) { }
+    }
+    function loadScenario() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+        if (Array.isArray(saved?.orders)) orders = saved.orders;
+        if (Array.isArray(saved?.cars) && saved.cars.length) cars = saved.cars;
+        if (saved?.mode) $('distance-mode').value = saved.mode;
+        if (saved?.depot) $('depot-position').value = saved.depot;
+      } catch (error) { }
+    }
+    function setMapMode(mode) {
+      activeMode = mode;
+      $('map').style.display = mode === 'road' ? 'none' : 'block';
+      $('leaflet-map').hidden = mode !== 'road';
+      if (mode === 'road' && leafletMap) setTimeout(() => leafletMap.invalidateSize(), 0);
+    }
+    function setupLeaflet(geoPoints) {
+      if (!leafletMap) {
+        leafletMap = L.map('leaflet-map', { zoomControl: true });
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors' }).addTo(leafletMap);
+      }
+      leafletLayers.forEach(layer => layer.remove()); leafletLayers = [];
+      const bounds = L.latLngBounds(geoPoints.map(point => L.latLng(point[0], point[1])));
+      leafletMap.fitBounds(bounds.pad(.15));
+      geoPoints.forEach((point, index) => {
+        const marker = L.circleMarker(point, { radius: index === 0 ? 9 : 7, color: '#ffffff', weight: 3, fillColor: index === 0 ? '#16263a' : '#c94b4b', fillOpacity: 1 }).addTo(leafletMap);
+        marker.bindTooltip(index === 0 ? 'Depot' : `Order ${index}`); leafletLayers.push(marker);
+      });
+    }
+    function geoFromSchematic(x, y) {
+      return {
+        lat: 36.825 - ((y - 80) / 420) * .035,
+        lon: 10.17 + ((x - 75) / 750) * .035
+      };
+    }
+    function clearPlacement() {
+      if (placementMarker) { placementMarker.remove(); placementMarker = null; }
+      if (leafletMap) { leafletMap.off('mousemove', moveRoadPlacement); leafletMap.off('click', finishRoadPlacement); leafletMap.getContainer().style.cursor = ''; }
+      const marker = $('map').querySelector('.placement-marker');
+      if (marker) marker.remove();
+    }
+    function finishPlacement(x, y, lat, lon) {
+      orders.push({ demand: pendingOrder.demand, x, y, lat, lon });
+      pendingOrder = null; clearPlacement(); renderOrderInputs(); drawMap([], true); saveScenario();
+      if (activeMode === 'road' && leafletMap) {
+        const [depotLat, depotLon] = $('depot-position').value.split(',').map(Number);
+        setupLeaflet([[depotLat, depotLon], ...orders.map(order => [order.lat, order.lon])]);
+      }
+      $('status').textContent = 'Order location added. Add another order or run the algorithm.';
+    }
+    function moveRoadPlacement(event) {
+      if (placementMarker) placementMarker.setLatLng(event.latlng);
+    }
+    function finishRoadPlacement(event) {
+      finishPlacement(450, 285, event.latlng.lat, event.latlng.lng);
+    }
+    function startPlacement() {
+      if (pendingOrder) return;
+      pendingOrder = { demand: 1 };
+      $('status').textContent = activeMode === 'road' ? 'Move the pin on the road map, then click to place the order.' : 'Move the pin on the map, then click to place the order.';
+      if (activeMode === 'road' && leafletMap) {
+        leafletMap.getContainer().style.cursor = 'crosshair';
+        placementMarker = L.circleMarker(leafletMap.getCenter(), { radius: 10, color: '#ffffff', weight: 3, fillColor: '#d95d45', fillOpacity: 1 }).addTo(leafletMap);
+        leafletMap.on('mousemove', moveRoadPlacement); leafletMap.on('click', finishRoadPlacement);
+      }
+    }
+    function renderLeafletRoutes(geoPaths = [], affected = []) {
+      if (!leafletMap) return;
+      leafletLayers.filter(layer => layer instanceof L.Polyline).forEach(layer => layer.remove());
+      leafletLayers = leafletLayers.filter(layer => !(layer instanceof L.Polyline));
+      geoPaths.forEach((path, index) => {
+        const line = L.polyline(path, { color: colors[index % colors.length], weight: affected.includes(index) ? 9 : 6, opacity: affected.includes(index) ? 1 : .85 }).addTo(leafletMap);
+        leafletLayers.push(line);
+      });
+    }
+    function renderOrderInputs() {
+      $('orders').innerHTML = orders.map((order, index) => `
+        <div class="order-row">
+          <span>O${index + 1}</span>
+          <input aria-label="Order ${index + 1} demand" data-index="${index}" data-field="demand" type="number" min="1" value="${order.demand}">
+          <button class="remove-button" type="button" data-remove-order="${index}" aria-label="Remove order ${index + 1}">−</button>
+        </div>`).join('');
+      $('orders').querySelectorAll('input').forEach(input => input.addEventListener('change', e => {
+        const order = orders[Number(e.target.dataset.index)];
+        if (e.target.dataset.field === 'demand') order.demand = Math.max(1, Number(e.target.value) || 1);
+        saveScenario();
+      }));
+      $('orders').querySelectorAll('[data-remove-order]').forEach(button => button.addEventListener('click', e => {
+        orders.splice(Number(e.currentTarget.dataset.removeOrder), 1); renderOrderInputs(); drawMap([], true); saveScenario();
+      }));
+    }
+    function renderCarInputs() {
+      $('cars').innerHTML = cars.map((car, index) => `
+        <div class="car-row">
+          <span>V${index + 1}</span>
+          <input aria-label="Vehicle ${index + 1} capacity" data-index="${index}" type="number" min="1" value="${car.capacity}">
+          <button class="remove-button" type="button" data-remove-car="${index}" aria-label="Remove vehicle ${index + 1}">−</button>
+        </div>`).join('');
+      $('cars').querySelectorAll('input').forEach(input => input.addEventListener('change', e => {
+        cars[Number(e.target.dataset.index)].capacity = Math.max(1, Number(e.target.value) || 1);
+        saveScenario();
+      }));
+      $('cars').querySelectorAll('[data-remove-car]').forEach(button => button.addEventListener('click', e => {
+        if (cars.length === 1) return;
+        cars.splice(Number(e.currentTarget.dataset.removeCar), 1); renderCarInputs(); saveScenario();
+      }));
+    }
+    $('add-order').addEventListener('click', startPlacement);
+    $('add-car').addEventListener('click', () => { cars.push({ capacity: 8 }); renderCarInputs(); saveScenario(); });
+
+    function routeText(route) { return ['0', ...route.map(i => `O${i}`), '0'].join(' → '); }
+    function routePoints(route, path) { return (path || [depot, ...route.map(i => orders[i - 1]), depot]).map(point => `${point[0] ?? point.x},${point[1] ?? point.y}`).join(' '); }
+    function routeDemand(route) { return route.reduce((sum, i) => sum + orders[i - 1].demand, 0); }
+    function drawMap(routes = [], reset = false, paths = [], affected = []) {
+      const svg = $('map');
+      if (reset || !svg.dataset.ready) {
+        const roads = [[80,80,820,80],[80,480,820,480],[100,80,100,480],[800,80,800,480],[100,280,800,280],[250,80,250,480],[650,80,650,480]];
+        svg.innerHTML = roads.map(([x1,y1,x2,y2]) => `<line class="road" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"></line>`).join('');
+        svg.insertAdjacentHTML('beforeend', `<g class="node depot"><circle cx="${depot.x}" cy="${depot.y}" r="14"></circle><text x="${depot.x}" y="${depot.y}" fill="#fffdf7">D</text></g>`);
+        orders.forEach((order, index) => svg.insertAdjacentHTML('beforeend', `<g class="node customer" data-customer="${index + 1}"><circle cx="${order.x}" cy="${order.y}" r="11"></circle><text x="${order.x}" y="${order.y}" fill="#fffdf7">${index + 1}</text></g>`));
+        svg.dataset.ready = 'true';
+      }
+      const existingRoutes = [...svg.querySelectorAll('.route')];
+      routes.forEach((route, index) => {
+        const line = existingRoutes[index];
+        if (line) {
+          line.style.opacity = '1';
+          line.classList.toggle('affected', affected.includes(index));
+          line.setAttribute('points', routePoints(route, paths[index]));
+        } else {
+          svg.insertAdjacentHTML('beforeend', `<polyline class="route${affected.includes(index) ? ' affected' : ''}" data-route="${index}" stroke="${colors[index % colors.length]}" points="${routePoints(route, paths[index])}"></polyline>`);
+        }
+      });
+      existingRoutes.slice(routes.length).forEach(line => {
+        line.style.opacity = '0';
+        setTimeout(() => line.remove(), 700);
+      });
+    }
+    $('map').addEventListener('mousemove', event => {
+      if (!pendingOrder || activeMode !== 'schematic') return;
+      const bounds = $('map').getBoundingClientRect();
+      const x = Math.max(20, Math.min(880, ((event.clientX - bounds.left) / bounds.width) * 900));
+      const y = Math.max(20, Math.min(540, ((event.clientY - bounds.top) / bounds.height) * 560));
+      if (!placementMarker) {
+        $('map').insertAdjacentHTML('beforeend', '<circle class="placement-marker" r="12" fill="#d5783e" stroke="#fffdf7" stroke-width="4"></circle>');
+        placementMarker = $('map').querySelector('.placement-marker');
+      }
+      placementMarker.setAttribute('cx', x); placementMarker.setAttribute('cy', y);
+    });
+    $('map').addEventListener('click', event => {
+      if (!pendingOrder || activeMode !== 'schematic') return;
+      const bounds = $('map').getBoundingClientRect();
+      const x = Math.max(20, Math.min(880, ((event.clientX - bounds.left) / bounds.width) * 900));
+      const y = Math.max(20, Math.min(540, ((event.clientY - bounds.top) / bounds.height) * 560));
+      const position = geoFromSchematic(x, y);
+      finishPlacement(x, y, position.lat, position.lon);
+    });
+    function routeCapacities(routes) {
+      const available = cars.map(car => car.capacity).sort((a, b) => b - a);
+      const result = Array(routes.length).fill('?');
+      routes.map((route, index) => ({ index, demand: routeDemand(route) })).sort((a, b) => b.demand - a.demand).forEach(item => {
+        const capacityIndex = available.findIndex(capacity => capacity >= item.demand);
+        if (capacityIndex >= 0) result[item.index] = available.splice(capacityIndex, 1)[0];
+      });
+      return result;
+    }
+    function updateRoutes(routes, paths = [], geoPaths = [], assigned = null, affected = []) {
+      drawMap(routes, false, paths, affected);
+      if (activeMode === 'road') renderLeafletRoutes(geoPaths, affected);
+      $('route-count').textContent = `${routes.length} route${routes.length === 1 ? '' : 's'}`;
+      const capacities = assigned || routeCapacities(routes);
+      $('route-list').innerHTML = routes.map((route, index) => `<div class="route-card${affected.includes(index) ? ' affected' : ''}" style="border-color:${colors[index % colors.length]}"><strong>Route ${index + 1}</strong> · ${routeText(route)}<small>Load ${routeDemand(route)} / ${capacities[index]}</small></div>`).join('') || '<div class="empty">No routes yet.</div>';
+    }
+    function affectedRoutes(event) {
+      if (!event.routes) return [];
+      if (event.type === 'consider') {
+        const next = events[eventIndex];
+        const isAcceptedNext = next?.type === 'merge'
+          && next.candidate?.i === event.candidate?.i
+          && next.candidate?.j === event.candidate?.j;
+        if (!isAcceptedNext) return [];
+        return event.routes.reduce((indexes, route, index) => {
+          if ([event.candidate.i, event.candidate.j].some(customer => route.includes(customer))) indexes.push(index);
+          return indexes;
+        }, []);
+      }
+      if (!['merge', 'rebalance'].includes(event.type)) return [];
+      if (event.affected_routes) return event.affected_routes;
+      const customerIds = event.candidate ? [event.candidate.i, event.candidate.j] : (event.customer ? [event.customer] : []);
+      if (!customerIds.length) return [];
+      return event.routes.reduce((indexes, route, index) => {
+        if (customerIds.some(customer => route.includes(customer))) indexes.push(index);
+        return indexes;
+      }, []);
+    }
+    function eventDelay(event) {
+      if (event.type === 'initial') return 1000;
+      if (event.type === 'consider') {
+        const next = events[eventIndex];
+        return next?.type === 'merge' ? 1000 : 520;
+      }
+      if (event.type === 'reject') return 360;
+      if (event.type === 'stop') return 800;
+      if (event.type === 'merge') return 1400;
+      if (event.type === 'rebalance') return 1600;
+      if (event.type === 'complete') return 1800;
+      return 500;
+    }
+    function addLog(text, current = false) {
+      const log = $('log');
+      $('trace-caption-text').textContent = text;
+      if (log.querySelector('.empty')) log.innerHTML = '';
+      log.querySelectorAll('.current').forEach(item => item.classList.remove('current'));
+      const item = document.createElement('div'); item.className = `log-item${current ? ' current' : ''}`; item.textContent = text; log.appendChild(item); item.scrollIntoView({ block: 'nearest' });
+    }
+    function playNextLegacy() {
+      if (paused || eventIndex >= events.length) return;
+      const event = events[eventIndex++];
+      const affected = affectedRoutes(event);
+      $('step-count').textContent = $('trace-dock').classList.contains('expanded') ? `Step ${eventIndex} / ${events.length}` : `Step ${eventIndex} · click to expand`;
+      if (event.type === 'initial') { updateRoutes(event.routes, event.paths, event.geo_paths); addLog(`Start with ${event.routes.length} individual routes: ${event.routes.map(routeText).join('  |  ')}`, true); $('status').textContent = 'Every order starts as its own trip.'; }
+      if (event.type === 'consider') { updateRoutes(event.routes, event.paths, event.geo_paths); document.querySelectorAll(`[data-customer="${event.candidate.i}"], [data-customer="${event.candidate.j}"]`).forEach(n => n.classList.add('active')); addLog(`Consider O${event.candidate.i} ↔ O${event.candidate.j} · saving ${event.candidate.saving.toFixed(1)}`, true); $('status').textContent = `Testing whether joining O${event.candidate.i} and O${event.candidate.j} saves distance.`; }
+      if (event.type === 'reject') { addLog(`Reject candidate · ${event.reason}`, true); }
+      if (event.type === 'merge') { updateRoutes(event.routes, event.paths, event.geo_paths); addLog(`Merge accepted → ${routeText(event.merged)} · load ${routeDemand(event.merged)}`, true); $('status').textContent = 'A better route is found — watch the line settle into place.'; }
+      if (event.type === 'rebalance') { updateRoutes(event.routes, event.paths, event.geo_paths, event.assigned_capacities); addLog(`Balance move: transfer O${event.customer} → loads ${event.loads.join(' / ')}`, true); $('status').textContent = 'Balancing workload between vehicles.'; }
+      if (event.type === 'stop') { updateRoutes(event.routes, event.paths, event.geo_paths); addLog(`Stop: vehicle limit reached with ${event.routes.length} routes.`, true); }
+      if (event.type === 'complete') { updateRoutes(event.routes, event.paths, event.geo_paths, event.assigned_capacities); addLog(`Complete · ${event.routes.map(routeText).join('  |  ')}`, true); $('status').textContent = 'Optimization complete.'; }
+      if (eventIndex < events.length) timer = setTimeout(playNext, 850); else paused = false;
+    }
+    function playNext() {
+      if (paused || eventIndex >= events.length) return;
+      const event = events[eventIndex++];
+      const affected = affectedRoutes(event);
+      $('step-count').textContent = $('trace-dock').classList.contains('expanded') ? `Step ${eventIndex} / ${events.length}` : `Step ${eventIndex} - click to expand`;
+      if (event.type === 'initial') { updateRoutes(event.routes, event.paths, event.geo_paths, null, affected); addLog(`Start with ${event.routes.length} individual routes`, true); $('status').textContent = 'Every order starts as its own trip.'; }
+      if (event.type === 'consider') { updateRoutes(event.routes, event.paths, event.geo_paths, null, affected); addLog(`Consider O${event.candidate.i} and O${event.candidate.j} - saving ${event.candidate.saving.toFixed(1)}`, true); $('status').textContent = 'Testing a possible route merge.'; }
+      if (event.type === 'reject') { updateRoutes(event.routes, event.paths, event.geo_paths, null, affected); addLog(`Reject candidate - ${event.reason}`, true); }
+      if (event.type === 'merge') { updateRoutes(event.routes, event.paths, event.geo_paths, null, affected); addLog(`Merge accepted - ${routeText(event.merged)} - load ${routeDemand(event.merged)}`, true); $('status').textContent = 'A better route was found.'; }
+      if (event.type === 'rebalance') { updateRoutes(event.routes, event.paths, event.geo_paths, event.assigned_capacities, affected); addLog(`Balance move: transfer O${event.customer} - trajectories ${event.lengths.map(length => length.toFixed(1)).join(' / ')}`, true); $('status').textContent = 'Balancing trajectory lengths between vehicles.'; }
+      if (event.type === 'stop') { updateRoutes(event.routes, event.paths, event.geo_paths, null, affected); addLog(`Stop: vehicle limit reached with ${event.routes.length} routes.`, true); }
+      if (event.type === 'complete') { updateRoutes(event.routes, event.paths, event.geo_paths, event.assigned_capacities, affected); addLog(`Complete - ${event.routes.map(routeText).join(' | ')}`, true); $('status').textContent = 'Optimization complete.'; }
+      if (eventIndex < events.length) timer = setTimeout(playNext, eventDelay(event)); else paused = false;
+    }
+    async function runAlgorithm() {
+      $('status').textContent = $('distance-mode').value === 'road' ? 'Downloading or loading the road network…' : 'Running the algorithm…';
+      const [depotLat, depotLon] = $('depot-position').value.split(',').map(Number);
+      const payload = {
+        mode: $('distance-mode').value,
+        place: 'Tunis, Tunisia',
+        depot: { lat: depotLat, lon: depotLon },
+        capacities: cars.map(car => Number(car.capacity)),
+        orders: orders.map(order => ({ demand: Number(order.demand), x: order.x, y: order.y, lat: order.lat, lon: order.lon }))
+      };
+      saveScenario();
+      try {
+        const response = await fetch('/api/solve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        const responseText = await response.text();
+        let result;
+        try { result = responseText ? JSON.parse(responseText) : {}; }
+        catch { throw new Error(`Server returned non-JSON data (HTTP ${response.status}).`); }
+        if (!response.ok) throw new Error(result.error || 'The server could not solve this scenario.');
+        events = result.events;
+        setMapMode(result.mode);
+        if (result.map_points) {
+          depot.x = result.map_points[0][0]; depot.y = result.map_points[0][1];
+          result.map_points.slice(1).forEach((point, index) => { orders[index].x = point[0]; orders[index].y = point[1]; });
+          drawMap([], true);
+        }
+        if (result.mode === 'road' && result.geo_points) setupLeaflet(result.geo_points);
+      } catch (error) {
+        $('status').textContent = `${error.message} Start the page with: python web/server.py`;
+        addLog(`Error · ${error.message}`);
+        return;
+      }
+      clearTimeout(timer); eventIndex = 0; paused = false; $('pause').textContent = 'Pause'; $('log').innerHTML = ''; document.querySelectorAll('.active').forEach(n => n.classList.remove('active')); drawMap([], true); playNext();
+    }
+    $('run').addEventListener('click', runAlgorithm);
+    $('pause').addEventListener('click', () => { paused = !paused; $('pause').textContent = paused ? 'Resume' : 'Pause'; if (!paused) playNext(); });
+    $('trace-caption').addEventListener('click', () => {
+      const dock = $('trace-dock');
+      const expanded = !dock.classList.contains('expanded');
+      dock.classList.toggle('expanded', expanded);
+      $('trace-caption').setAttribute('aria-expanded', String(expanded));
+      $('step-count').textContent = expanded ? `Step ${eventIndex} / ${events.length}` : `Step ${eventIndex} · click to expand`;
+    });
+    $('distance-mode').addEventListener('change', () => {
+      const mode = $('distance-mode').value;
+      setMapMode(mode);
+      saveScenario();
+      if (mode === 'road' && !leafletMap) setupLeaflet([[36.8065, 10.1815], ...orders.map(order => [order.lat, order.lon])]);
+    });
+    loadScenario();
+    renderOrderInputs(); renderCarInputs(); drawMap();
+    setMapMode($('distance-mode').value);
+    if ($('distance-mode').value === 'road') setupLeaflet([[36.8065, 10.1815], ...orders.map(order => [order.lat, order.lon])]);
+  </script>
+</body>
+</html>

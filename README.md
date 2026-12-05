@@ -1,3 +1,6 @@
+To run this project run this command in the terminal: python web/server.py
+and open http://127.0.0.1:8000 in the browser
+
 In the delivery services sector, organizations face the challenge of finding the optimal way to distribute their orders among their available transport vehicles while determining the best routes for each vehicle to take.
 
 To address these challenges, we developed Last Delivery, an ERP solution designed to solve these optimization problems using heuristic algorithms.
